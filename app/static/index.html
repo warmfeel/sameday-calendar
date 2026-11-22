@@ -46,6 +46,12 @@
   td.d small{display:block;font-weight:400;color:var(--sub)}
   td .wd{color:#9aa1ab;font-size:11px}
   td .ev{display:block;margin:2px 0}
+  /* 오늘 날짜 행 강조 */
+  tr.today td{background:#fff4cc}
+  tr.today td.d{background:#ffe08a;color:#5c4400}
+  tr.today td.cur{background:#ffe9a8;box-shadow:inset 0 0 0 2px #e0a800}
+  .todaybadge{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:#fff;background:#d97706;border-radius:10px;padding:1px 7px}
+  .noev{color:#b59a4a;font-size:11.5px}
   .msg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px;max-width:640px;margin:50px auto;text-align:center;line-height:1.7}
   .msg h2{margin-top:0}
   .msg button{font:inherit;padding:10px 22px;border-radius:8px;border:0;background:var(--accent2);color:#fff;cursor:pointer;font-weight:700}
@@ -143,6 +149,7 @@
         <button id="prevMonth">◀</button>
         <select id="pickMonth"></select>
         <button id="nextMonth">▶</button>
+        <button id="thisMonth" title="이번 달로 가서 오늘 날짜로 이동">오늘</button>
         <label style="margin-left:12px">일정이
           <select id="minYears"></select> 이상인 날만 보기</label>
         <span class="small" id="monthSummary"></span>
@@ -273,15 +280,21 @@ async function renderMonth(){
   $('#pickMonth').value = curMonth;
   const data = await api('/api/month?month='+curMonth);
   const min = +$('#minYears').value || 1;
-  const rows = data.rows.filter(r => r.count >= min);
-  $('#monthSummary').textContent = `${rows.length}개 날짜 표시`;
+  const rows = data.rows.filter(r => r.count >= min || r.is_today);   // 오늘 행은 조건과 상관없이 표시
+  $('#monthSummary').textContent = `${rows.length}개 날짜 표시` + (data.today ? ` · 오늘(${data.today.replace('-','.')}) 행 강조` : '');
   if (!rows.length){ $('#monthTable').innerHTML = '<div class="msg">조건에 맞는 날짜가 없습니다.</div>'; return; }
   const head = `<colgroup><col style="width:78px">${data.years.map(()=>'<col>').join('')}</colgroup><tr><th>날짜</th>${data.years.map(y=>`<th>${y}</th>`).join('')}</tr>`;
-  const body = rows.map(r => `<tr><td class="d">${r.mmdd.replace('-','.')}<small>${r.count}개 연도</small></td>${
-    r.cells.map(c => `<td>${c.events.length ? `<span class="wd">(${c.weekday})</span>`+c.events.map(e =>
-      `<span class="ev" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}</span>`).join('') : ''}</td>`).join('')}</tr>`).join('');
+  const body = rows.map(r => `<tr class="${r.is_today?'today':''}" ${r.is_today?'id="todayRow"':''}><td class="d">${r.mmdd.replace('-','.')}<small>${r.count}개 연도</small>${r.is_today?'<span class="todaybadge">오늘</span>':''}</td>${
+    r.cells.map(c => `<td class="${r.is_today && c.year===data.this_year?'cur':''}">${c.events.length ? `<span class="wd">(${c.weekday})</span>`+c.events.map(e =>
+      `<span class="ev" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}</span>`).join('') : (r.is_today ? `<span class="noev">(${c.weekday}) 일정 없음</span>` : '')}</td>`).join('')}</tr>`).join('');
   $('#monthTable').innerHTML = `<table>${head}${body}</table>`;
+  if (scrollToToday){
+    scrollToToday = false;
+    const tr = $('#todayRow');
+    if (tr) tr.scrollIntoView({block:'center', behavior:'smooth'});
+  }
 }
+let scrollToToday = false;
 
 // ---- 이벤트 연결
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
@@ -289,6 +302,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x===b));
   $('#tDay').classList.toggle('hidden', tab!=='day');
   $('#tMonth').classList.toggle('hidden', tab!=='month');
+  if (tab==='month') scrollToToday = true;
   render();
 });
 const shiftDay = n => { curDate.setDate(curDate.getDate()+n); renderDay(); };
@@ -306,6 +320,7 @@ $('#pickMonth').onchange = e => { curMonth = +e.target.value; renderMonth(); };
 $('#prevMonth').onclick = () => { curMonth = curMonth===1?12:curMonth-1; renderMonth(); };
 $('#nextMonth').onclick = () => { curMonth = curMonth===12?1:curMonth+1; renderMonth(); };
 $('#minYears').onchange = renderMonth;
+$('#thisMonth').onclick = () => { curMonth = new Date().getMonth()+1; scrollToToday = true; renderMonth(); };
 
 $('#yearsSel').onchange = async e => {
   await api('/api/settings', {years:+e.target.value});

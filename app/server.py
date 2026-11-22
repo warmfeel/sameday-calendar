@@ -191,6 +191,10 @@ def month_view(month):
         mmdd = e["date"][5:]
         rows.setdefault(mmdd, {str(y): [] for y in ys})
         rows[mmdd][e["date"][:4]].append(_ev_json(c, e))
+    today = date.today()
+    today_mmdd = today.strftime("%m-%d") if today.month == month else None
+    if today_mmdd and today_mmdd not in rows:
+        rows[today_mmdd] = {str(y): [] for y in ys}   # 오늘은 일정이 없어도 행을 보여 준다
     out = []
     for mmdd in sorted(rows):
         cells = []
@@ -200,8 +204,10 @@ def month_view(month):
             except ValueError:
                 wd = ""
             cells.append({"year": y, "weekday": wd, "events": rows[mmdd][str(y)]})
-        out.append({"mmdd": mmdd, "count": sum(1 for x in cells if x["events"]), "cells": cells})
-    return {"month": month, "years": ys, "rows": out, "year_order": load_settings()["year_order"]}
+        out.append({"mmdd": mmdd, "count": sum(1 for x in cells if x["events"]), "cells": cells,
+                    "is_today": mmdd == today_mmdd})
+    return {"month": month, "years": ys, "rows": out, "today": today_mmdd,
+            "this_year": today.year, "year_order": load_settings()["year_order"]}
 
 
 # ---------------------------------------------------------------- 엑셀 내보내기
@@ -236,6 +242,8 @@ def export_xlsx():
         c.fill = hf
         c.border = bor
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    today_mmdd = date.today().strftime("%m-%d")
+    today_fill = PatternFill("solid", fgColor="FFF2CC")
     r = 5
     for mmdd in sorted(by):
         ws.cell(r, 1, f"{int(mmdd[:2])}월")
@@ -265,6 +273,10 @@ def export_xlsx():
                                     horizontal="center" if i <= 3 else "left")
             if i <= 3:
                 c.font = Font(name=FN, size=10, bold=(i == 2))
+            if mmdd == today_mmdd:
+                c.fill = today_fill
+        if mmdd == today_mmdd:
+            ws.cell(r, 2).value = f"{mmdd.replace('-', '.')} 오늘"
         r += 1
     for i, w in enumerate([6, 8, 9] + [40] * len(ys), 1):
         ws.column_dimensions[get_column_letter(i)].width = w
