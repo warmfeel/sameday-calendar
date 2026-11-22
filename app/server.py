@@ -28,6 +28,7 @@ DEFAULT_SETTINGS = {
     "hide_birthdays": True,
     "hide_lunar": True,
     "exclude_keywords": [],
+    "year_order": "desc",       # "desc" = 최신 연도부터, "asc" = 오래된 연도부터
 }
 
 STATE = {
@@ -56,7 +57,15 @@ def load_settings():
         except Exception:
             pass
     s["years"] = max(1, min(30, int(s.get("years", 5))))
+    if s.get("year_order") not in ("asc", "desc"):
+        s["year_order"] = "desc"
     return s
+
+
+def ordered_years(years, s=None):
+    """설정한 정렬 방향으로 연도를 늘어놓는다."""
+    s = s or load_settings()
+    return sorted(years, reverse=(s["year_order"] == "desc"))
 
 
 def save_settings(s):
@@ -160,7 +169,7 @@ def _ev_json(cal, e):
 def day_view(mmdd):
     evs, years = filtered_events()
     res = []
-    for y in sorted(years):
+    for y in ordered_years(years):
         try:
             d = date.fromisoformat(f"{y}-{mmdd}")
         except ValueError:  # 2월 29일이 없는 해
@@ -169,12 +178,12 @@ def day_view(mmdd):
         items = [_ev_json(c, e) for c, e in evs if e["date"] == d.isoformat()]
         res.append({"year": y, "exists": True, "weekday": WEEKDAYS[d.weekday()],
                     "future": d > date.today(), "events": items})
-    return {"mmdd": mmdd, "years": res}
+    return {"mmdd": mmdd, "years": res, "year_order": load_settings()["year_order"]}
 
 
 def month_view(month):
     evs, years = filtered_events()
-    ys = sorted(years)
+    ys = ordered_years(years)
     rows = {}
     for c, e in evs:
         if int(e["date"][5:7]) != month:
@@ -192,7 +201,7 @@ def month_view(month):
                 wd = ""
             cells.append({"year": y, "weekday": wd, "events": rows[mmdd][str(y)]})
         out.append({"mmdd": mmdd, "count": sum(1 for x in cells if x["events"]), "cells": cells})
-    return {"month": month, "years": ys, "rows": out}
+    return {"month": month, "years": ys, "rows": out, "year_order": load_settings()["year_order"]}
 
 
 # ---------------------------------------------------------------- 엑셀 내보내기
@@ -205,7 +214,7 @@ def export_xlsx():
 
     FN = "맑은 고딕"
     evs, years = filtered_events()
-    ys = sorted(years)
+    ys = ordered_years(years)
     by = {}
     for c, e in evs:
         by.setdefault(e["date"][5:], {}).setdefault(e["date"][:4], []).append((c, e))
@@ -213,7 +222,7 @@ def export_xlsx():
     wb = Workbook()
     ws = wb.active
     ws.title = "연도별 비교"
-    ws["A1"] = f"연도별 같은 날 일정 비교 ({ys[0]}~{ys[-1]})"
+    ws["A1"] = f"연도별 같은 날 일정 비교 ({min(ys)}~{max(ys)})"
     ws["A1"].font = Font(name=FN, bold=True, size=14)
     ws["A2"] = f"만든 날: {date.today().isoformat()} · 글자색은 프로그램 설정의 캘린더 색상"
     ws["A2"].font = Font(name=FN, size=9, color="595959")
@@ -377,10 +386,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             if u.path == "/api/settings":
                 s = load_settings()
-                for k in ("years", "hide_birthdays", "hide_lunar", "exclude_keywords", "calendars"):
+                for k in ("years", "hide_birthdays", "hide_lunar", "exclude_keywords", "calendars",
+                          "year_order"):
                     if k in b:
                         s[k] = b[k]
                 s["years"] = max(1, min(30, int(s["years"])))
+                if s.get("year_order") not in ("asc", "desc"):
+                    s["year_order"] = "desc"
                 save_settings(s)
                 return self._send(200, {"ok": True})
             if u.path == "/api/quit":

@@ -78,6 +78,12 @@
   <label>조회 기간
     <select id="yearsSel"></select>
   </label>
+  <label>연도 순서
+    <select id="orderSel" title="하루 보기 카드, 월별 표의 열, 엑셀 저장에 함께 적용">
+      <option value="desc">최신 연도부터 (내림차순)</option>
+      <option value="asc">오래된 연도부터 (오름차순)</option>
+    </select>
+  </label>
   <button id="btnRefresh" title="구글 캘린더에서 다시 받아오기">새로고침</button>
   <button id="btnExport">엑셀로 저장</button>
   <button id="btnSettings">설정</button>
@@ -226,6 +232,7 @@ async function boot(){
 
 async function loadSettings(){
   settings = await api('/api/settings');
+  $('#orderSel').value = settings.year_order || 'desc';
   const ys = $('#yearsSel'); ys.innerHTML='';
   for (const n of [2,3,4,5,6,7,8,10,15,20]) ys.add(new Option(`최근 ${n}년`, n, false, n===settings.years));
   if (![2,3,4,5,6,7,8,10,15,20].includes(settings.years)) ys.add(new Option(`최근 ${settings.years}년`, settings.years, true, true));
@@ -251,7 +258,7 @@ async function renderDay(){
   $('#dayTitle').textContent = `${mm}월 ${dd}일`;
   const data = await api('/api/day?date='+isoLocal(curDate));
   const thisYear = new Date().getFullYear();
-  const years = [...data.years].reverse();
+  const years = data.years;   // 서버가 설정한 순서(오름/내림차순)로 보내 준다
   let withEv = 0, total = 0;
   $('#dayGrid').innerHTML = years.map(y => {
     if (!y.exists) return `<div class="yc"><h3>${y.year}년 <small>2월 29일 없음</small></h3><div class="empty">윤년이 아니어서 이 날짜가 없습니다.</div></div>`;
@@ -303,6 +310,11 @@ $('#minYears').onchange = renderMonth;
 $('#yearsSel').onchange = async e => {
   await api('/api/settings', {years:+e.target.value});
   await api('/api/load', {}); boot();
+};
+$('#orderSel').onchange = async e => {
+  await api('/api/settings', {year_order: e.target.value});
+  settings.year_order = e.target.value;
+  render();
 };
 $('#btnRefresh').onclick = async () => { await api('/api/load', {force:true}); boot(); };
 $('#btnExport').onclick = () => { location.href = '/api/export.xlsx'; };
