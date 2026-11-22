@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같은 날 캘린더</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect x=%224%22 y=%228%22 width=%2256%22 height=%2252%22 rx=%228%22 fill=%22%231f3864%22/%3E%3Crect x=%224%22 y=%228%22 width=%2256%22 height=%2214%22 rx=%226%22 fill=%22%232f5fb3%22/%3E%3Ctext x=%2232%22 y=%2252%22 font-size=%2226%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-weight=%22bold%22%3E1%3C/text%3E%3C/svg%3E">
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--line:#e3e6eb;--ink:#1d2330;--sub:#6b7280;--accent:#1f3864;--accent2:#2f5fb3}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header{background:var(--accent);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.3px}
+  header .sp{flex:1}
+  header button,header select{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:6px 11px;font:inherit;cursor:pointer}
+  header select option{color:#000}
+  header button:hover{background:rgba(255,255,255,.22)}
+  main{max-width:1500px;margin:0 auto;padding:18px 20px 60px}
+  .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 16px;font:inherit;cursor:pointer;color:var(--sub)}
+  .tabs button.on{background:var(--accent2);border-color:var(--accent2);color:#fff;font-weight:700}
+  .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .bar input,.bar select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .bar button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+  .bar button:hover{border-color:var(--accent2)}
+  .bigdate{font-size:22px;font-weight:700;margin:0 8px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:var(--sub);font-size:12px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+  .yc{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .yc h3{margin:0;padding:10px 14px;font-size:15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline}
+  .yc h3 small{color:var(--sub);font-weight:400}
+  .yc.thisyear h3{background:#eef3fc}
+  .yc ul{list-style:none;margin:0;padding:8px 14px 12px}
+  .yc li{padding:5px 0;border-bottom:1px dashed #eef0f3;display:flex;gap:8px;line-height:1.45}
+  .yc li:last-child{border-bottom:0}
+  .tm{color:var(--sub);min-width:40px;font-variant-numeric:tabular-nums;font-size:12px;padding-top:1px}
+  .ttl{flex:1}
+  .meta{display:block;color:var(--sub);font-size:11px}
+  .empty{color:#a0a6b0;padding:14px;font-size:13px}
+  table{border-collapse:collapse;width:100%;background:#fff;font-size:12.5px;table-layout:fixed}
+  th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+  th{background:var(--accent);color:#fff;position:sticky;top:58px;z-index:2;text-align:center}
+  td.d{white-space:nowrap;font-weight:700;text-align:center;width:70px}
+  td.d small{display:block;font-weight:400;color:var(--sub)}
+  td .wd{color:#9aa1ab;font-size:11px}
+  td .ev{display:block;margin:2px 0}
+  .msg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px;max-width:640px;margin:50px auto;text-align:center;line-height:1.7}
+  .msg h2{margin-top:0}
+  .msg button{font:inherit;padding:10px 22px;border-radius:8px;border:0;background:var(--accent2);color:#fff;cursor:pointer;font-weight:700}
+  .msg code{background:#f0f2f5;padding:2px 6px;border-radius:4px}
+  .pbar{height:8px;background:#e8ebf0;border-radius:4px;overflow:hidden;margin:16px 0 6px}
+  .pbar div{height:100%;background:var(--accent2);width:0;transition:width .3s}
+  .err{color:#b00020;margin-top:12px}
+  dialog{border:0;border-radius:12px;padding:0;width:min(720px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog .hd{padding:16px 20px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
+  dialog .bd{padding:16px 20px;max-height:68vh;overflow:auto}
+  dialog .ft{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+  dialog .ft button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  dialog .ft button.pri{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+  .sec{margin-bottom:18px}
+  .sec h4{margin:0 0 8px;font-size:13px;color:var(--sub)}
+  .calrow{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #f1f2f4}
+  .calrow label{flex:1;cursor:pointer}
+  .calrow input[type=color]{width:34px;height:26px;border:1px solid var(--line);border-radius:4px;padding:0;background:none}
+  .tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:10px;padding:1px 7px}
+  .presets button{font:inherit;font-size:12px;margin:0 4px 4px 0;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+  .small{font-size:12px;color:var(--sub)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>같은 날 캘린더</h1>
+  <span class="small" id="demoTag" style="color:#ffd27a"></span>
+  <span class="sp"></span>
+  <label>조회 기간
+    <select id="yearsSel"></select>
+  </label>
+  <button id="btnRefresh" title="구글 캘린더에서 다시 받아오기">새로고침</button>
+  <button id="btnExport">엑셀로 저장</button>
+  <button id="btnSettings">설정</button>
+  <button id="btnQuit">종료</button>
+</header>
+
+<main>
+  <!-- 상태 화면 -->
+  <div id="vSetup" class="msg hidden">
+    <h2>구글 연동 파일이 없습니다</h2>
+    <p>이 프로그램에 구글 연동 정보(<code>client_secret.json</code>)가 들어 있지 않습니다.<br>
+    배포한 분께 받은 <code>client_secret.json</code> 파일을 아래 폴더에 넣은 뒤 프로그램을 다시 실행하세요.</p>
+    <p><code id="dataDir"></code></p>
+  </div>
+  <div id="vLogin" class="msg hidden">
+    <h2>구글 계정 연결</h2>
+    <p>아래 버튼을 누르면 브라우저에 구글 로그인 창이 열립니다.<br>
+    이 프로그램은 캘린더를 <b>읽기만</b> 하며, 일정을 만들거나 고치지 않습니다.</p>
+    <p class="small">"Google에서 확인하지 않은 앱" 화면이 나오면 <b>고급 → (앱 이름)(으)로 이동</b>을 누르세요.</p>
+    <button id="btnLogin">구글 계정으로 연결</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+  <div id="vLoading" class="msg hidden">
+    <h2>일정을 불러오는 중입니다</h2>
+    <div class="pbar"><div id="pbar"></div></div>
+    <div class="small" id="ptext">준비 중…</div>
+    <div class="small">처음 한 번은 몇십 초 걸릴 수 있습니다. 이후에는 저장된 내용을 바로 씁니다.</div>
+  </div>
+  <div id="vError" class="msg hidden">
+    <h2>문제가 생겼습니다</h2>
+    <p id="errText"></p>
+    <button id="btnRetry">다시 시도</button>
+  </div>
+
+  <!-- 본 화면 -->
+  <div id="vMain" class="hidden">
+    <div class="tabs">
+      <button data-tab="day" class="on">하루 보기</button>
+      <button data-tab="month">월별 표</button>
+    </div>
+    <div class="legend" id="legend"></div>
+
+    <section id="tDay">
+      <div class="bar">
+        <button id="prevDay" title="전날 (←)">◀</button>
+        <input type="date" id="pickDate">
+        <button id="nextDay" title="다음날 (→)">▶</button>
+        <button id="today">오늘</button>
+        <span class="bigdate" id="dayTitle"></span>
+        <span class="small" id="daySummary"></span>
+      </div>
+      <div class="grid" id="dayGrid"></div>
+    </section>
+
+    <section id="tMonth" class="hidden">
+      <div class="bar">
+        <button id="prevMonth">◀</button>
+        <select id="pickMonth"></select>
+        <button id="nextMonth">▶</button>
+        <label style="margin-left:12px">일정이
+          <select id="minYears"></select> 이상인 날만 보기</label>
+        <span class="small" id="monthSummary"></span>
+      </div>
+      <div id="monthTable"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <div class="hd">설정</div>
+  <div class="bd">
+    <div class="sec">
+      <h4>표시할 캘린더와 글자색</h4>
+      <div class="presets small">빠른 색 지정:
+        <button data-preset="google">구글 캘린더 색(읽기 쉽게)</button>
+        <button data-preset="black">모두 검은색</button>
+      </div>
+      <div id="calList"></div>
+    </div>
+    <div class="sec">
+      <h4>제외할 일정</h4>
+      <label><input type="checkbox" id="optBirth"> 생일·생신 일정 숨기기</label><br>
+      <label><input type="checkbox" id="optLunar"> 음력 날짜 표기(예: "음 12.10")와 24절기 숨기기</label><br>
+      <div style="margin-top:8px">제목에 다음 단어가 들어간 일정 숨기기 (쉼표로 구분)<br>
+        <input id="optKw" style="width:100%;padding:6px;margin-top:4px;font:inherit;border:1px solid var(--line);border-radius:6px" placeholder="예: 점심, 구독"></div>
+      <p class="small">공휴일 캘린더는 위 목록에서 체크를 끄면 제외됩니다(처음엔 꺼져 있음).</p>
+    </div>
+    <div class="sec">
+      <h4>계정 및 데이터</h4>
+      <p class="small">저장 위치: <span id="dd"></span></p>
+      <button id="btnLogout">구글 연결 해제(로그아웃)</button>
+      <span id="ver" class="small" style="margin-left:10px"></span>
+    </div>
+  </div>
+  <div class="ft">
+    <button id="dlgCancel">취소</button>
+    <button id="dlgSave" class="pri">저장</button>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const api = async (path, body) => {
+  const r = await fetch(path, body === undefined ? {} :
+    {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const isoLocal = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+let status = null, settings = null, curDate = new Date(), curMonth = new Date().getMonth()+1, tab = 'day';
+
+function show(id){
+  for (const v of ['vSetup','vLogin','vLoading','vError','vMain']) $('#'+v).classList.toggle('hidden', v!==id);
+}
+
+async function boot(){
+  status = await api('/api/status');
+  $('#dataDir').textContent = status.data_dir;
+  $('#demoTag').textContent = status.demo ? '데모 모드' : '';
+  if (!status.has_client_secret) return show('vSetup');
+  if (!status.logged_in){
+    show('vLogin');
+    $('#btnLogin').disabled = status.login_running;
+    $('#btnLogin').textContent = status.login_running ? '브라우저에서 로그인을 마쳐 주세요…' : '구글 계정으로 연결';
+    $('#loginErr').textContent = status.login_error || '';
+    if (status.login_running) setTimeout(boot, 1500);
+    return;
+  }
+  if (status.error) { $('#errText').textContent = status.error; return show('vError'); }
+  if (!status.loaded && !status.loading){ await api('/api/load', {}); return setTimeout(boot, 300); }
+  if (status.loading){
+    show('vLoading');
+    const [d,t] = status.progress;
+    $('#pbar').style.width = t ? (100*d/t)+'%' : '5%';
+    $('#ptext').textContent = t ? `${d} / ${t} 묶음 완료` : '캘린더 목록 확인 중…';
+    return setTimeout(boot, 600);
+  }
+  await loadSettings();
+  show('vMain');
+  render();
+}
+
+async function loadSettings(){
+  settings = await api('/api/settings');
+  const ys = $('#yearsSel'); ys.innerHTML='';
+  for (const n of [2,3,4,5,6,7,8,10,15,20]) ys.add(new Option(`최근 ${n}년`, n, false, n===settings.years));
+  if (![2,3,4,5,6,7,8,10,15,20].includes(settings.years)) ys.add(new Option(`최근 ${settings.years}년`, settings.years, true, true));
+  const leg = $('#legend'); leg.innerHTML = '';
+  for (const c of settings.calendar_list.filter(c=>c.enabled))
+    leg.insertAdjacentHTML('beforeend', `<span><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</span>`);
+  const mins = $('#minYears'); const keep = +mins.value || 1; mins.innerHTML='';
+  for (let i=1;i<=settings.years;i++) mins.add(new Option(`${i}개 연도`, i, false, i===Math.min(keep,settings.years)));
+}
+
+function render(){ tab==='day' ? renderDay() : renderMonth(); }
+
+function evHtml(e){
+  const end = e.end ? ` <span class="meta">~${e.end.slice(5).replace('-','.')}까지</span>` : '';
+  const loc = e.location ? `<span class="meta">📍 ${esc(e.location)}</span>` : '';
+  const rec = e.recurring ? ' <span class="meta" style="display:inline">(반복)</span>' : '';
+  return `<li><span class="tm">${e.time||'종일'}</span><span class="ttl" style="color:${e.color}">${esc(e.title)}${rec}${end}<span class="meta">${esc(e.cal)}</span>${loc}</span></li>`;
+}
+
+async function renderDay(){
+  $('#pickDate').value = isoLocal(curDate);
+  const mm = curDate.getMonth()+1, dd = curDate.getDate();
+  $('#dayTitle').textContent = `${mm}월 ${dd}일`;
+  const data = await api('/api/day?date='+isoLocal(curDate));
+  const thisYear = new Date().getFullYear();
+  const years = [...data.years].reverse();
+  let withEv = 0, total = 0;
+  $('#dayGrid').innerHTML = years.map(y => {
+    if (!y.exists) return `<div class="yc"><h3>${y.year}년 <small>2월 29일 없음</small></h3><div class="empty">윤년이 아니어서 이 날짜가 없습니다.</div></div>`;
+    if (y.events.length){ withEv++; total += y.events.length; }
+    const body = y.events.length ? `<ul>${y.events.map(evHtml).join('')}</ul>` : `<div class="empty">일정 없음</div>`;
+    return `<div class="yc ${y.year===thisYear?'thisyear':''}"><h3>${y.year}년 <small>${mm}.${pad(dd)} (${y.weekday})${y.future?' · 예정':''}</small></h3>${body}</div>`;
+  }).join('');
+  $('#daySummary').textContent = `${data.years.length}년 중 ${withEv}년에 일정 ${total}건`;
+}
+
+async function renderMonth(){
+  $('#pickMonth').value = curMonth;
+  const data = await api('/api/month?month='+curMonth);
+  const min = +$('#minYears').value || 1;
+  const rows = data.rows.filter(r => r.count >= min);
+  $('#monthSummary').textContent = `${rows.length}개 날짜 표시`;
+  if (!rows.length){ $('#monthTable').innerHTML = '<div class="msg">조건에 맞는 날짜가 없습니다.</div>'; return; }
+  const head = `<colgroup><col style="width:78px">${data.years.map(()=>'<col>').join('')}</colgroup><tr><th>날짜</th>${data.years.map(y=>`<th>${y}</th>`).join('')}</tr>`;
+  const body = rows.map(r => `<tr><td class="d">${r.mmdd.replace('-','.')}<small>${r.count}개 연도</small></td>${
+    r.cells.map(c => `<td>${c.events.length ? `<span class="wd">(${c.weekday})</span>`+c.events.map(e =>
+      `<span class="ev" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}</span>`).join('') : ''}</td>`).join('')}</tr>`).join('');
+  $('#monthTable').innerHTML = `<table>${head}${body}</table>`;
+}
+
+// ---- 이벤트 연결
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x===b));
+  $('#tDay').classList.toggle('hidden', tab!=='day');
+  $('#tMonth').classList.toggle('hidden', tab!=='month');
+  render();
+});
+const shiftDay = n => { curDate.setDate(curDate.getDate()+n); renderDay(); };
+$('#prevDay').onclick = () => shiftDay(-1);
+$('#nextDay').onclick = () => shiftDay(1);
+$('#today').onclick = () => { curDate = new Date(); renderDay(); };
+$('#pickDate').onchange = e => { if (e.target.value){ const [y,m,d]=e.target.value.split('-'); curDate = new Date(+y,+m-1,+d); renderDay(); } };
+document.addEventListener('keydown', e => {
+  if (tab!=='day' || $('#dlg').open || e.target.tagName==='INPUT') return;
+  if (e.key==='ArrowLeft') shiftDay(-1);
+  if (e.key==='ArrowRight') shiftDay(1);
+});
+for (let m=1;m<=12;m++) $('#pickMonth').add(new Option(`${m}월`, m));
+$('#pickMonth').onchange = e => { curMonth = +e.target.value; renderMonth(); };
+$('#prevMonth').onclick = () => { curMonth = curMonth===1?12:curMonth-1; renderMonth(); };
+$('#nextMonth').onclick = () => { curMonth = curMonth===12?1:curMonth+1; renderMonth(); };
+$('#minYears').onchange = renderMonth;
+
+$('#yearsSel').onchange = async e => {
+  await api('/api/settings', {years:+e.target.value});
+  await api('/api/load', {}); boot();
+};
+$('#btnRefresh').onclick = async () => { await api('/api/load', {force:true}); boot(); };
+$('#btnExport').onclick = () => { location.href = '/api/export.xlsx'; };
+$('#btnQuit').onclick = async () => {
+  if (!confirm('프로그램을 종료할까요?')) return;
+  try { await api('/api/quit', {}); } catch(e){}
+  document.body.innerHTML = '<div class="msg"><h2>프로그램을 종료했습니다.</h2><p>이 탭을 닫아도 됩니다.</p></div>';
+};
+$('#btnLogin').onclick = async () => { await api('/api/login', {}); setTimeout(boot, 800); };
+$('#btnRetry').onclick = async () => { await api('/api/load', {force:true}); boot(); };
+
+// ---- 설정 창
+$('#btnSettings').onclick = async () => {
+  const s = settings || await api('/api/settings');
+  $('#calList').innerHTML = s.calendar_list.map(c => `<div class="calrow" data-id="${esc(c.id)}" data-gcolor="${c.default_color}">
+      <input type="checkbox" id="c_${esc(c.id)}" ${c.enabled?'checked':''}>
+      <label for="c_${esc(c.id)}">${esc(c.name)} ${c.primary?'<span class="tag">기본</span>':''}${c.is_holiday?'<span class="tag">공휴일</span>':''}</label>
+      <input type="color" value="${c.color}"></div>`).join('') || '<p class="small">캘린더가 없습니다.</p>';
+  $('#optBirth').checked = s.hide_birthdays;
+  $('#optLunar').checked = s.hide_lunar;
+  $('#optKw').value = (s.exclude_keywords||[]).join(', ');
+  $('#dd').textContent = status.data_dir;
+  $('#ver').textContent = 'v'+status.version;
+  $('#dlg').showModal();
+};
+document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.calrow').forEach(r => {
+    const inp = r.querySelector('input[type=color]');
+    inp.value = b.dataset.preset==='black' ? '#000000' : r.dataset.gcolor;
+  });
+});
+$('#dlgCancel').onclick = () => $('#dlg').close();
+$('#dlgSave').onclick = async () => {
+  const cals = {};
+  document.querySelectorAll('.calrow').forEach(r => {
+    cals[r.dataset.id] = {enabled: r.querySelector('input[type=checkbox]').checked,
+                         color: r.querySelector('input[type=color]').value};
+  });
+  await api('/api/settings', {calendars: cals, hide_birthdays: $('#optBirth').checked,
+    hide_lunar: $('#optLunar').checked,
+    exclude_keywords: $('#optKw').value.split(',').map(s=>s.trim()).filter(Boolean)});
+  $('#dlg').close();
+  await api('/api/load', {}); boot();
+};
+$('#btnLogout').onclick = async () => {
+  if (!confirm('구글 연결을 해제할까요? 저장된 일정 사본도 지워집니다.')) return;
+  await api('/api/logout', {}); $('#dlg').close(); boot();
+};
+
+setInterval(() => fetch('/api/ping').catch(()=>{}), 60000);
+boot().catch(e => { $('#errText').textContent = e.message; show('vError'); });
+</script>
+</body>
+</html>

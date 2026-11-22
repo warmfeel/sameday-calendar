@@ -1,0 +1,9 @@
+# 구글 연동 파일은 저장소에 올리지 않는다 (GitHub 시크릿으로 주입)
+client_secret*.json
+token.json
+build/
+dist/
+release/
+*.spec
+__pycache__/
+.DS_Store
