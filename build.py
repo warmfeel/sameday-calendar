@@ -34,6 +34,7 @@ def main():
     args = [str(APP / "main.py"), "--noconfirm", "--clean", "--windowed",
             "--name", NAME, "--paths", str(APP),
             "--add-data", f"{APP / 'static'}{SEP}static",
+            "--add-data", f"{ROOT / 'VERSION'}{SEP}.",
             "--icon", str(ROOT / "assets" / "icon.png")]
     if has_secret:
         args += ["--add-data", f"{secret_file}{SEP}."]

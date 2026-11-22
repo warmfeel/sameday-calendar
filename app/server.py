@@ -12,7 +12,14 @@ import gcal
 from paths import data_dir, resource_dir
 
 APP_ID = "SameDayCalendar"
-VERSION = "1.0.0"
+def _read_version():
+    for p in (resource_dir() / "VERSION", resource_dir().parent / "VERSION"):
+        if p.exists():
+            return p.read_text(encoding="utf-8").strip()
+    return "0.0.0"
+
+
+VERSION = _read_version()
 WEEKDAYS = "월화수목금토일"
 
 DEFAULT_SETTINGS = {

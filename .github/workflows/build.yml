@@ -1,10 +1,12 @@
 # 코드를 올리면 GitHub가 Windows .exe와 Mac .app을 자동으로 만든다.
-# - "v1.0.0" 같은 태그를 올리면 Releases 페이지에 다운로드 파일이 게시된다.
+# - main 브랜치에 올리면 빌드 후 VERSION 파일의 번호(예: v1.0.0)로 Releases 페이지에 게시된다.
+#   새 버전을 내려면 VERSION 파일의 번호를 올리고 커밋하면 된다.
 # - Actions 탭에서 "Run workflow" 버튼으로 수동 실행도 가능하다.
 name: build
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -46,16 +48,22 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version
+        run: echo "VERSION=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}
+          name: 같은 날 캘린더 v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          overwrite_files: true
           files: |
             out/*.zip
             docs/사용설명서.txt
