@@ -51,7 +51,7 @@
   - `SameDayCalendar-Windows.zip`
   - `SameDayCalendar-Mac-AppleSilicon.zip` (M1~M4 Mac)
   - `SameDayCalendar-Mac-Intel.zip`
-  - `사용설명서.txt`
+  - `SameDayCalendar-UserGuide-KR.txt` (사용설명서)
 - 진행 상황은 **Actions** 탭에서 볼 수 있습니다. main 브랜치에 코드가 올라갈 때마다 다시 빌드되고, `VERSION` 파일의 번호(예: `1.0.0`)로 릴리스가 게시됩니다. 새 버전을 낼 때는 이 번호를 `1.0.1`처럼 올리세요. 번호를 그대로 두면 같은 릴리스의 파일이 새 빌드로 교체됩니다.
 
 ### ④ 동료에게 전달

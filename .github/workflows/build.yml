@@ -53,7 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Read version
-        run: echo "VERSION=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
+        run: |
+          echo "VERSION=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
+          # GitHub은 한글 파일명을 default.txt로 바꾸므로 영문 이름으로 복사해 올린다
+          mkdir -p out && cp docs/사용설명서.txt out/SameDayCalendar-UserGuide-KR.txt
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -66,11 +69,11 @@ jobs:
           overwrite_files: true
           files: |
             out/*.zip
-            docs/사용설명서.txt
+            out/SameDayCalendar-UserGuide-KR.txt
           body: |
             ## 내려받기
             - Windows: SameDayCalendar-Windows.zip
             - Mac (M1/M2/M3/M4): SameDayCalendar-Mac-AppleSilicon.zip
             - Mac (Intel): SameDayCalendar-Mac-Intel.zip
 
-            압축을 풀고 실행하세요. 처음 실행할 때 나오는 보안 경고는 zip 안의 사용설명서를 참고하세요.
+            압축을 풀고 실행하세요. 처음 실행할 때 나오는 보안 경고는 SameDayCalendar-UserGuide-KR.txt(사용설명서)를 참고하세요.
