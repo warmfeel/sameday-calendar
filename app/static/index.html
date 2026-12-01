@@ -73,6 +73,16 @@
   .tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:10px;padding:1px 7px}
   .presets button{font:inherit;font-size:12px;margin:0 4px 4px 0;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
   .small{font-size:12px;color:var(--sub)}
+  /* 업데이트 */
+  #btnUpdate{position:relative}
+  #updBadge{position:absolute;top:-6px;right:-6px;background:#e8590c;color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:1px 6px;white-space:nowrap}
+  #updDlg{width:min(560px,94vw)}
+  .uv{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+  .uv .box{flex:1;border:1px solid var(--line);border-radius:8px;padding:10px 12px;text-align:center}
+  .uv .box b{display:block;font-size:20px;margin-top:2px}
+  .uv .box.new{border-color:#e8590c;background:#fff4ec}
+  .notes{white-space:pre-wrap;background:#f6f7f9;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.6;max-height:220px;overflow:auto}
+  .ok{color:#0b6e2e;font-weight:700}
   /* 클릭 가능한 일정 */
   [data-ev]{cursor:pointer;border-radius:4px}
   [data-ev]:hover{background:#eef3fc}
@@ -100,6 +110,7 @@
 <body>
 <header>
   <h1>같은 날 캘린더</h1>
+  <span class="small" id="verTag" style="opacity:.7"></span>
   <span class="small" id="demoTag" style="color:#ffd27a"></span>
   <span class="sp"></span>
   <label>조회 기간
@@ -113,6 +124,7 @@
   </label>
   <button id="btnRefresh" title="구글 캘린더에서 다시 받아오기">새로고침</button>
   <button id="btnExport">엑셀로 저장</button>
+  <button id="btnUpdate" title="새 버전 확인">업데이트<span id="updBadge" class="hidden"></span></button>
   <button id="btnSettings">설정</button>
   <button id="btnQuit">종료</button>
 </header>
@@ -179,6 +191,14 @@
     </section>
   </div>
 </main>
+
+<dialog id="updDlg">
+  <div class="hd">프로그램 업데이트</div>
+  <div class="bd" id="updBody"></div>
+  <div class="ft" id="updFt">
+    <button id="updClose">닫기</button>
+  </div>
+</dialog>
 
 <dialog id="evDlg">
   <div class="hd"><span class="bar-color" id="evColor"></span><h2 id="evTitle">일정</h2>
@@ -264,8 +284,10 @@ async function boot(){
     return setTimeout(boot, 600);
   }
   await loadSettings();
+  $('#verTag').textContent = 'v' + status.version;
   show('vMain');
   render();
+  if (!updInfo) checkUpdate(false);   // 실행 때 한 번 조용히 새 버전 확인
 }
 
 async function loadSettings(){
@@ -462,6 +484,71 @@ document.addEventListener('click', ev => {
 $('#evClose').onclick = () => $('#evDlg').close();
 $('#evX').onclick = () => $('#evDlg').close();
 $('#evDlg').addEventListener('click', ev => { if (ev.target.id === 'evDlg') $('#evDlg').close(); });  // 바깥 클릭 시 닫기
+
+// ---- 업데이트
+let updInfo = null;
+const mb = n => (n/1048576).toFixed(1)+'MB';
+async function checkUpdate(force){
+  try { updInfo = await api('/api/update/check' + (force ? '?force=1' : '')); }
+  catch(e){ updInfo = {error: e.message}; }
+  const b = $('#updBadge');
+  if (updInfo && updInfo.has_update){ b.textContent = 'v'+updInfo.latest; b.classList.remove('hidden'); $('#btnUpdate').title = `새 버전 v${updInfo.latest} 있음`; }
+  else b.classList.add('hidden');
+  return updInfo;
+}
+function updButtons(html){ $('#updFt').innerHTML = html + '<button id="updClose">닫기</button>'; $('#updClose').onclick = () => $('#updDlg').close(); }
+async function openUpdate(){
+  $('#updBody').innerHTML = '<p class="small">새 버전을 확인하는 중…</p>';
+  updButtons('');
+  $('#updDlg').showModal();
+  const d = await checkUpdate(true);
+  if (d.error){
+    $('#updBody').innerHTML = `<p class="err">${esc(d.error)}</p><p class="small">현재 버전: v${esc(status.version)}</p>`;
+    return;
+  }
+  const boxes = `<div class="uv"><div class="box">현재 버전<b>v${esc(d.current)}</b></div><div style="font-size:20px">→</div><div class="box ${d.has_update?'new':''}">최신 버전<b>v${esc(d.latest)}</b><span class="small">${esc(d.published)}</span></div></div>`;
+  if (!d.has_update){
+    $('#updBody').innerHTML = boxes + '<p class="ok">최신 버전을 사용하고 있습니다.</p>';
+    return;
+  }
+  const notes = (d.notes||'').split('## 내려받기')[0].trim();
+  $('#updBody').innerHTML = boxes +
+    (notes ? `<h4 style="margin:10px 0 6px">바뀐 내용</h4><div class="notes">${esc(notes)}</div>` : '') +
+    (d.can_auto ? `<p class="small">[지금 업데이트]를 누르면 새 버전(${mb(d.asset_size)})을 내려받아 바꿔 끼운 뒤 프로그램이 다시 시작됩니다. 로그인 정보와 설정은 그대로 유지됩니다.</p>`
+                : `<p class="small">${esc(d.auto_reason||'이 PC에서는 자동 업데이트를 할 수 없습니다.')}<br>[새 버전 내려받기]로 받은 zip을 풀어 기존 프로그램을 바꿔 주세요.</p>`) +
+    '<div id="updProg" class="hidden"><div class="pbar"><div id="updBar"></div></div><div class="small" id="updText"></div></div>';
+  const dl = d.asset_url ? `<a href="${esc(d.asset_url)}" target="_blank" rel="noopener"><button>새 버전 내려받기 (${esc(d.asset_name)})</button></a>` : '';
+  const page = d.page_url ? `<a href="${esc(d.page_url)}" target="_blank" rel="noopener"><button>릴리스 페이지</button></a>` : '';
+  updButtons(page + dl + (d.can_auto ? '<button id="updGo" class="pri">지금 업데이트</button>' : ''));
+  if (d.can_auto) $('#updGo').onclick = runUpdate;
+}
+async function runUpdate(){
+  $('#updGo').disabled = true;
+  $('#updProg').classList.remove('hidden');
+  try { await api('/api/update/apply', {}); } catch(e){ $('#updText').textContent = e.message; return; }
+  const oldVer = status.version, t0 = Date.now();
+  const tick = async () => {
+    let st = null;
+    try { st = await api('/api/update/status'); } catch(e){ /* 다시 시작 중이면 잠시 응답이 없다 */ }
+    if (st && st.version !== oldVer){
+      $('#updText').textContent = `v${st.version}(으)로 업데이트됐습니다. 화면을 새로 엽니다…`;
+      return setTimeout(() => location.reload(), 800);
+    }
+    if (st && st.state === 'error'){ $('#updText').innerHTML = `<span class="err">업데이트 실패: ${esc(st.error)}</span>`; $('#updGo').disabled = false; return; }
+    if (st && st.state === 'downloading'){
+      $('#updBar').style.width = st.total ? (100*st.done/st.total)+'%' : '10%';
+      $('#updText').textContent = `내려받는 중… ${mb(st.done)}${st.total?' / '+mb(st.total):''}`;
+    } else if (st && st.state === 'installing'){
+      $('#updBar').style.width = '100%'; $('#updText').textContent = '파일을 검증하고 바꿔 끼우는 중…';
+    } else {
+      $('#updBar').style.width = '100%'; $('#updText').textContent = '새 버전으로 다시 시작하는 중… (최대 1분)';
+    }
+    if (Date.now() - t0 > 180000){ $('#updText').textContent = '자동으로 다시 열리지 않으면 프로그램을 직접 실행해 주세요.'; return; }
+    setTimeout(tick, 1000);
+  };
+  tick();
+}
+$('#btnUpdate').onclick = openUpdate;
 
 // ---- 설정 창
 $('#btnSettings').onclick = async () => {

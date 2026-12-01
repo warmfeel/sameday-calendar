@@ -61,6 +61,22 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Checksums and release notes
+        run: |
+          # 자동 업데이트가 내려받은 파일을 검증할 때 쓰는 체크섬
+          cd out && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt && cd ..
+          # 릴리스 설명 = 이번 커밋 메시지 (프로그램의 업데이트 창에 표시됨)
+          git log -1 --pretty=%B | grep -v -E '^(Co-Authored-By|Claude-Session):' > notes.md
+          cat >> notes.md <<'EOT'
+
+          ## 내려받기
+          - Windows: SameDayCalendar-Windows.zip
+          - Mac (M1/M2/M3/M4): SameDayCalendar-Mac-AppleSilicon.zip
+          - Mac (Intel): SameDayCalendar-Mac-Intel.zip
+
+          이미 설치했다면 프로그램의 [업데이트] 버튼으로 바로 업데이트할 수 있습니다.
+          처음 설치할 때 나오는 보안 경고는 SameDayCalendar-UserGuide-KR.txt(사용설명서)를 참고하세요.
+          EOT
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
@@ -70,10 +86,5 @@ jobs:
           files: |
             out/*.zip
             out/SameDayCalendar-UserGuide-KR.txt
-          body: |
-            ## 내려받기
-            - Windows: SameDayCalendar-Windows.zip
-            - Mac (M1/M2/M3/M4): SameDayCalendar-Mac-AppleSilicon.zip
-            - Mac (Intel): SameDayCalendar-Mac-Intel.zip
-
-            압축을 풀고 실행하세요. 처음 실행할 때 나오는 보안 경고는 SameDayCalendar-UserGuide-KR.txt(사용설명서)를 참고하세요.
+            out/SHA256SUMS.txt
+          body_path: notes.md

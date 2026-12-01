@@ -7,3 +7,4 @@ release/
 *.spec
 __pycache__/
 .DS_Store
+app/build_info.json

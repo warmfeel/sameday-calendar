@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import gcal
+import updater
 from paths import data_dir, resource_dir
 
 APP_ID = "SameDayCalendar"
@@ -41,6 +42,13 @@ STATE = {
     "last_ping": time.time(),
 }
 DEMO = os.environ.get("SAMEDAY_DEMO")
+HTTPD = None   # main.py가 넣어 준다 (업데이트 때 포트를 비우는 데 사용)
+
+
+def shutdown_server():
+    if HTTPD is not None:
+        HTTPD.shutdown()
+        HTTPD.server_close()
 
 
 # ---------------------------------------------------------------- 설정
@@ -393,6 +401,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, day_view(d[5:10]))
             if u.path == "/api/month":
                 return self._send(200, month_view(int(q.get("month") or date.today().month)))
+            if u.path == "/api/update/check":
+                try:
+                    return self._send(200, updater.check(VERSION, force=q.get("force") == "1"))
+                except Exception as e:
+                    return self._send(200, {"current": VERSION, "error":
+                                            f"업데이트 정보를 확인하지 못했습니다(인터넷 연결 확인): {e}"})
+            if u.path == "/api/update/status":
+                return self._send(200, {**updater.STATE, "version": VERSION})
             if u.path == "/api/event":
                 try:
                     return self._send(200, event_detail(q.get("cal", ""), q.get("id", ""),
@@ -438,6 +454,9 @@ class Handler(BaseHTTPRequestHandler):
                 if s.get("year_order") not in ("asc", "desc"):
                     s["year_order"] = "desc"
                 save_settings(s)
+                return self._send(200, {"ok": True})
+            if u.path == "/api/update/apply":
+                updater.start_update(VERSION, shutdown_server)
                 return self._send(200, {"ok": True})
             if u.path == "/api/quit":
                 self._send(200, {"ok": True})

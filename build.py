@@ -31,10 +31,16 @@ def main():
     has_secret = secret_file.exists()
     print("구글 연동 파일 포함:", "예" if has_secret else "아니오 (실행 시 직접 넣어야 함)")
 
+    # 업데이트 확인에 쓸 GitHub 저장소 (GitHub Actions에서는 자동으로 채워짐)
+    import json
+    repo = os.environ.get("GITHUB_REPOSITORY", "warmfeel/sameday-calendar")
+    (APP / "build_info.json").write_text(json.dumps({"repo": repo}), encoding="utf-8")
+
     args = [str(APP / "main.py"), "--noconfirm", "--clean", "--windowed",
             "--name", NAME, "--paths", str(APP),
             "--add-data", f"{APP / 'static'}{SEP}static",
             "--add-data", f"{ROOT / 'VERSION'}{SEP}.",
+            "--add-data", f"{APP / 'build_info.json'}{SEP}.",
             "--icon", str(ROOT / "assets" / "icon.png")]
     if has_secret:
         args += ["--add-data", f"{secret_file}{SEP}."]
