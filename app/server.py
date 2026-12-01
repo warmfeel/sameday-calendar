@@ -111,6 +111,7 @@ def calendars_with_settings(s):
         out.append({**c,
                     "enabled": cs.get("enabled", default_on),
                     "color": cs.get("color", readable(c["color"])),
+                    "show_desc": bool(cs.get("show_desc", False)),
                     "default_color": readable(c["color"])})
     return out
 
@@ -172,7 +173,8 @@ def filtered_events():
 def _ev_json(cal, e):
     return {"time": e["time"], "title": e["title"], "end": e["end"], "location": e["location"],
             "recurring": e["recurring"], "cal": cal["name"], "color": cal["color"],
-            "cid": cal["id"], "id": e.get("id", ""), "date": e["date"]}
+            "cid": cal["id"], "id": e.get("id", ""), "date": e["date"],
+            "desc": e.get("desc", "") if cal.get("show_desc") else ""}
 
 
 def event_detail(cal_id, event_id, day, title="", tm=""):
@@ -294,10 +296,20 @@ def export_xlsx():
                 t = (e["time"] + " " if e["time"] else "") + e["title"]
                 if e["end"]:
                     t += f" (~{e['end'][5:].replace('-', '.')})"
+                last = n == len(items) - 1
+                desc = e.get("desc", "") if cal.get("show_desc") else ""
                 blocks.append(TextBlock(InlineFont(rFont=FN, sz=9, color=cal["color"].lstrip("#").upper()),
-                                        "• " + t + ("\n" if n < len(items) - 1 else "")))
+                                        "• " + t + ("" if last and not desc else "\n")))
+                if desc:  # 설명 표시를 켠 캘린더는 설명을 회색 작은 글씨로 덧붙인다
+                    short = desc if len(desc) <= 300 else desc[:300] + "…"
+                    blocks.append(TextBlock(InlineFont(rFont=FN, sz=8, color="7F7F7F"),
+                                            "   " + short.replace("\n", "\n   ") + ("" if last else "\n")))
             ws.cell(r, 4 + j).value = CellRichText(blocks)
-            lines_max = max(lines_max, 1 + sum(1 + len(e["title"]) // 30 for _, e in items))
+            lines_max = max(lines_max, 1 + sum(
+                1 + len(e["title"]) // 30
+                + ((e.get("desc", "")[:300].count("\n") + 1 + len(e.get("desc", "")[:300]) // 40)
+                   if cal.get("show_desc") and e.get("desc") else 0)
+                for cal, e in items))
         ws.row_dimensions[r].height = max(18, lines_max * 12.5 + 4)
         for i in range(1, 4 + len(ys)):
             c = ws.cell(r, i)

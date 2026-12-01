@@ -17,7 +17,7 @@ from paths import client_secret_path, data_dir
 
 SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
 API = "https://www.googleapis.com/calendar/v3"
-FIELDS = ("items(id,status,summary,start,end,eventType,recurringEventId,location),"
+FIELDS = ("items(id,status,summary,description,start,end,eventType,recurringEventId,location),"
           "nextPageToken")
 
 _lock = threading.Lock()
@@ -174,6 +174,7 @@ def _normalize(e):
         "date": d, "time": t, "end": last if last != d else "",
         "title": (e.get("summary") or "(제목 없음)").strip(),
         "location": e.get("location", ""),
+        "desc": _html_to_text(e.get("description", ""))[:800],   # 목록 표시용 설명 (길면 자름)
         "type": e.get("eventType", "default"),
         "recurring": "recurringEventId" in e,
     }
@@ -240,7 +241,7 @@ def get_event_detail(cal_id, event_id):
 # ---------------------------------------------------------------- 캐시
 def _cache_file(cal_id, year):
     h = hashlib.sha1(cal_id.encode()).hexdigest()[:16]
-    return data_dir() / "cache" / f"v2_{h}_{year}.json"   # v2: 일정 id 포함 (세부 정보 조회용)
+    return data_dir() / "cache" / f"v3_{h}_{year}.json"   # v3: 일정 id·설명 포함
 
 
 def clear_cache():

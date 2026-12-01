@@ -69,6 +69,14 @@
   .sec h4{margin:0 0 8px;font-size:13px;color:var(--sub)}
   .calrow{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #f1f2f4}
   .calrow label{flex:1;cursor:pointer}
+  .calrow label.desc-opt{flex:none;width:84px;font-size:12px;color:var(--sub);white-space:nowrap;cursor:pointer}
+  .calhead{display:flex;gap:10px;font-size:11px;color:var(--sub);padding:0 0 4px;border-bottom:1px solid var(--line)}
+  .calhead span:nth-child(1){flex:1}
+  .calhead span:nth-child(2){width:84px}
+  .calhead span:nth-child(3){width:34px;text-align:center}
+  .evdesc{display:block;color:#6b7280;font-size:12px;white-space:pre-wrap;line-height:1.5;margin-top:2px;
+          display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  td .evdesc{font-size:11px;-webkit-line-clamp:2}
   .calrow input[type=color]{width:34px;height:26px;border:1px solid var(--line);border-radius:4px;padding:0;background:none}
   .tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:10px;padding:1px 7px}
   .presets button{font:inherit;font-size:12px;margin:0 4px 4px 0;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
@@ -312,7 +320,8 @@ function evHtml(e){
   const end = e.end ? ` <span class="meta">~${e.end.slice(5).replace('-','.')}까지</span>` : '';
   const loc = e.location ? `<span class="meta">📍 ${esc(e.location)}</span>` : '';
   const rec = e.recurring ? ' <span class="meta" style="display:inline">(반복)</span>' : '';
-  return `<li data-ev="${keep(e)}" title="클릭하면 세부 정보"><span class="tm">${e.time||'종일'}</span><span class="ttl" style="color:${e.color}"><span class="ttl-main">${esc(e.title)}</span>${rec}${end}<span class="meta">${esc(e.cal)}</span>${loc}</span></li>`;
+  const desc = e.desc ? `<span class="evdesc">${esc(e.desc)}</span>` : '';
+  return `<li data-ev="${keep(e)}" title="클릭하면 세부 정보"><span class="tm">${e.time||'종일'}</span><span class="ttl" style="color:${e.color}"><span class="ttl-main">${esc(e.title)}</span>${rec}${end}${desc}<span class="meta">${esc(e.cal)}</span>${loc}</span></li>`;
 }
 
 async function renderDay(){
@@ -344,7 +353,7 @@ async function renderMonth(){
   const head = `<colgroup><col style="width:78px">${data.years.map(()=>'<col>').join('')}</colgroup><tr><th>날짜</th>${data.years.map(y=>`<th>${y}</th>`).join('')}</tr>`;
   const body = rows.map(r => `<tr class="${r.is_today?'today':''}" ${r.is_today?'id="todayRow"':''}><td class="d">${r.mmdd.replace('-','.')}<small>${r.count}개 연도</small>${r.is_today?'<span class="todaybadge">오늘</span>':''}</td>${
     r.cells.map(c => `<td class="${r.is_today && c.year===data.this_year?'cur':''}">${c.events.length ? `<span class="wd">(${c.weekday})</span>`+c.events.map(e =>
-      `<span class="ev" data-ev="${keep(e)}" title="클릭하면 세부 정보" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}</span>`).join('') : (r.is_today ? `<span class="noev">(${c.weekday}) 일정 없음</span>` : '')}</td>`).join('')}</tr>`).join('');
+      `<span class="ev" data-ev="${keep(e)}" title="클릭하면 세부 정보" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}${e.desc?`<span class="evdesc">${esc(e.desc)}</span>`:''}</span>`).join('') : (r.is_today ? `<span class="noev">(${c.weekday}) 일정 없음</span>` : '')}</td>`).join('')}</tr>`).join('');
   $('#monthTable').innerHTML = `<table>${head}${body}</table>`;
   if (scrollToToday){
     scrollToToday = false;
@@ -550,10 +559,12 @@ $('#btnUpdate').onclick = openUpdate;
 // ---- 설정 창
 $('#btnSettings').onclick = async () => {
   const s = settings || await api('/api/settings');
-  $('#calList').innerHTML = s.calendar_list.map(c => `<div class="calrow" data-id="${esc(c.id)}" data-gcolor="${c.default_color}">
-      <input type="checkbox" id="c_${esc(c.id)}" ${c.enabled?'checked':''}>
+  $('#calList').innerHTML = (s.calendar_list.length ? '<div class="calhead"><span>표시 · 캘린더</span><span>설명도 표시</span><span>글자색</span></div>' : '') +
+    (s.calendar_list.map(c => `<div class="calrow" data-id="${esc(c.id)}" data-gcolor="${c.default_color}">
+      <input type="checkbox" class="cal-on" id="c_${esc(c.id)}" ${c.enabled?'checked':''}>
       <label for="c_${esc(c.id)}">${esc(c.name)} ${c.primary?'<span class="tag">기본</span>':''}${c.is_holiday?'<span class="tag">공휴일</span>':''}</label>
-      <input type="color" value="${c.color}"></div>`).join('') || '<p class="small">캘린더가 없습니다.</p>';
+      <label class="desc-opt" title="이 캘린더 일정은 제목 아래에 설명도 보여 줍니다"><input type="checkbox" class="cal-desc" ${c.show_desc?'checked':''}> 설명</label>
+      <input type="color" value="${c.color}"></div>`).join('') || '<p class="small">캘린더가 없습니다.</p>');
   $('#optBirth').checked = s.hide_birthdays;
   $('#optLunar').checked = s.hide_lunar;
   $('#optKw').value = (s.exclude_keywords||[]).join(', ');
@@ -571,7 +582,8 @@ $('#dlgCancel').onclick = () => $('#dlg').close();
 $('#dlgSave').onclick = async () => {
   const cals = {};
   document.querySelectorAll('.calrow').forEach(r => {
-    cals[r.dataset.id] = {enabled: r.querySelector('input[type=checkbox]').checked,
+    cals[r.dataset.id] = {enabled: r.querySelector('.cal-on').checked,
+                         show_desc: r.querySelector('.cal-desc').checked,
                          color: r.querySelector('input[type=color]').value};
   });
   await api('/api/settings', {calendars: cals, hide_birthdays: $('#optBirth').checked,
