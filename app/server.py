@@ -4,7 +4,7 @@ import json
 import os
 import threading
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -163,7 +163,32 @@ def filtered_events():
 
 def _ev_json(cal, e):
     return {"time": e["time"], "title": e["title"], "end": e["end"], "location": e["location"],
-            "recurring": e["recurring"], "cal": cal["name"], "color": cal["color"]}
+            "recurring": e["recurring"], "cal": cal["name"], "color": cal["color"],
+            "cid": cal["id"], "id": e.get("id", ""), "date": e["date"]}
+
+
+def event_detail(cal_id, event_id, day, title="", tm=""):
+    """세부 정보 창에 보여 줄 내용. 데모 모드나 일정 id가 없으면 저장된 정보만 쓴다."""
+    cal = next((c for c in STATE["calendars"] if c["id"] == cal_id), {"name": cal_id, "color": "#333"})
+    s = load_settings()
+    color = s["calendars"].get(cal_id, {}).get("color", readable(cal.get("color", "#333333")))
+    base = {"calendar": cal.get("name", cal_id), "color": color}
+    if not DEMO and event_id:
+        return {**base, **gcal.get_event_detail(cal_id, event_id), "source": "google"}
+    # 저장된 사본에서 찾기
+    for e in STATE["events"].get(cal_id, []):
+        if (event_id and e.get("id") == event_id) or (
+                not event_id and e["date"] == day and e["title"] == title and e["time"] == tm):
+            start = {"date": e["date"]} if not e["time"] else {"dateTime": f"{e['date']}T{e['time']}:00"}
+            # 구글 형식에 맞춰 종일 일정의 끝은 '마지막 날 다음 날'로 준다
+            last = date.fromisoformat(e["end"] or e["date"])
+            end = {"date": (last + timedelta(days=1)).isoformat()} if not e["time"] else {}
+            return {**base, "title": e["title"], "start": start, "end": end,
+                    "location": e["location"], "description": "", "attendees": [],
+                    "organizer": {}, "creator": {}, "video": "", "attachments": [],
+                    "recurrence": [], "recurring": e["recurring"], "html_link": "",
+                    "status": "confirmed", "busy": True, "source": "cache"}
+    raise LookupError("일정을 찾을 수 없습니다. [새로고침] 후 다시 시도하세요.")
 
 
 def day_view(mmdd):
@@ -368,6 +393,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, day_view(d[5:10]))
             if u.path == "/api/month":
                 return self._send(200, month_view(int(q.get("month") or date.today().month)))
+            if u.path == "/api/event":
+                try:
+                    return self._send(200, event_detail(q.get("cal", ""), q.get("id", ""),
+                                                        q.get("date", ""), q.get("title", ""),
+                                                        q.get("time", "")))
+                except LookupError as e:
+                    return self._send(404, {"error": str(e)})
             if u.path == "/api/export.xlsx":
                 data = export_xlsx()
                 fn = f"같은날_일정비교_{datetime.now():%Y%m%d}.xlsx"

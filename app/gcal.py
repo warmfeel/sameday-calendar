@@ -4,6 +4,7 @@
 - 연도 단위로 일정을 받아 캐시에 저장하고, 화면은 캐시에서 바로 그린다.
 """
 import hashlib
+import html
 import json
 import re
 import threading
@@ -169,6 +170,7 @@ def _normalize(e):
             edt = datetime.fromisoformat(en["dateTime"].replace("Z", "+00:00")).astimezone()
             last = (edt - timedelta(seconds=1)).date().isoformat()
     return {
+        "id": e.get("id", ""),
         "date": d, "time": t, "end": last if last != d else "",
         "title": (e.get("summary") or "(제목 없음)").strip(),
         "location": e.get("location", ""),
@@ -177,10 +179,71 @@ def _normalize(e):
     }
 
 
+# ---------------------------------------------------------------- 일정 세부 정보
+DETAIL_FIELDS = ("id,status,summary,description,location,start,end,created,updated,htmlLink,"
+                 "creator(email,displayName),organizer(email,displayName),"
+                 "attendees(email,displayName,responseStatus,organizer,self,optional),"
+                 "hangoutLink,conferenceData(entryPoints(entryPointType,uri,label)),"
+                 "attachments(title,fileUrl),recurringEventId,recurrence,eventType,visibility,"
+                 "transparency,colorId")
+
+
+def _html_to_text(s):
+    """구글 일정 설명은 HTML일 수 있다. 태그를 빼고 줄바꿈과 링크 주소만 남긴다."""
+    if not s:
+        return ""
+    s = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>", "\n", s)
+    s = re.sub(r'(?is)<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+               lambda m: m.group(2) if m.group(1) in m.group(2) else f"{m.group(2)} ({m.group(1)})", s)
+    s = re.sub(r"(?s)<[^>]+>", "", s)
+    s = html.unescape(s)
+    return re.sub(r"\n{3,}", "\n\n", s).strip()
+
+
+def get_event_detail(cal_id, event_id):
+    """일정 하나의 세부 정보를 구글에서 바로 읽어 온다 (읽기 전용)."""
+    s = _session()
+    r = s.get(f"{API}/calendars/{quote(cal_id, safe='')}/events/{quote(event_id, safe='')}",
+              params={"fields": DETAIL_FIELDS}, timeout=30)
+    r.raise_for_status()
+    e = r.json()
+    recurrence = e.get("recurrence")
+    if not recurrence and e.get("recurringEventId"):
+        try:  # 반복 일정의 한 회차면 원본 일정에서 반복 규칙을 읽는다
+            m = s.get(f"{API}/calendars/{quote(cal_id, safe='')}/events/"
+                      f"{quote(e['recurringEventId'], safe='')}",
+                      params={"fields": "recurrence"}, timeout=30)
+            if m.ok:
+                recurrence = m.json().get("recurrence")
+        except Exception:
+            pass
+    video = e.get("hangoutLink", "")
+    for ep in (e.get("conferenceData") or {}).get("entryPoints", []):
+        if ep.get("entryPointType") == "video" and ep.get("uri"):
+            video = ep["uri"]
+    return {
+        "title": (e.get("summary") or "(제목 없음)").strip(),
+        "start": e.get("start", {}), "end": e.get("end", {}),
+        "location": e.get("location", ""),
+        "description": _html_to_text(e.get("description", "")),
+        "organizer": e.get("organizer", {}), "creator": e.get("creator", {}),
+        "attendees": e.get("attendees", []),
+        "video": video,
+        "attachments": e.get("attachments", []),
+        "recurrence": recurrence or [],
+        "recurring": bool(e.get("recurringEventId") or recurrence),
+        "html_link": e.get("htmlLink", ""),
+        "status": e.get("status", ""),
+        "visibility": e.get("visibility", "default"),
+        "busy": e.get("transparency", "opaque") != "transparent",
+        "created": e.get("created", ""), "updated": e.get("updated", ""),
+    }
+
+
 # ---------------------------------------------------------------- 캐시
 def _cache_file(cal_id, year):
     h = hashlib.sha1(cal_id.encode()).hexdigest()[:16]
-    return data_dir() / "cache" / f"{h}_{year}.json"
+    return data_dir() / "cache" / f"v2_{h}_{year}.json"   # v2: 일정 id 포함 (세부 정보 조회용)
 
 
 def clear_cache():

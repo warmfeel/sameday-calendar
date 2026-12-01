@@ -73,6 +73,27 @@
   .tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:10px;padding:1px 7px}
   .presets button{font:inherit;font-size:12px;margin:0 4px 4px 0;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
   .small{font-size:12px;color:var(--sub)}
+  /* 클릭 가능한 일정 */
+  [data-ev]{cursor:pointer;border-radius:4px}
+  [data-ev]:hover{background:#eef3fc}
+  [data-ev]:hover .ttl-main, span.ev[data-ev]:hover{text-decoration:underline}
+  /* 일정 세부 정보 창 */
+  #evDlg{width:min(640px,94vw)}
+  #evDlg .hd{display:flex;align-items:flex-start;gap:10px}
+  #evDlg .hd .bar-color{width:6px;align-self:stretch;border-radius:3px;flex:none}
+  #evDlg .hd h2{margin:0;font-size:18px;line-height:1.4;flex:1;word-break:break-all}
+  #evDlg .hd .x{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--sub);padding:0 4px}
+  .dt{display:grid;grid-template-columns:92px 1fr;gap:10px 12px;font-size:13.5px;line-height:1.6}
+  .dt dt{color:var(--sub);font-weight:700}
+  .dt dd{margin:0;word-break:break-word;white-space:pre-wrap}
+  .dt dd a{color:var(--accent2)}
+  .att{list-style:none;margin:0;padding:0}
+  .att li{padding:2px 0}
+  .rs{font-size:11px;border-radius:10px;padding:0 7px;margin-left:6px;border:1px solid var(--line);color:var(--sub)}
+  .rs.accepted{color:#0b6e2e;border-color:#9fd3ad;background:#e5f4e4}
+  .rs.declined{color:#b00020;border-color:#f0b4b4;background:#fbebeb}
+  .rs.tentative{color:#9c5700;border-color:#f0d39b;background:#f9eeda}
+  .note{font-size:12px;color:var(--sub);background:#f6f7f9;border-radius:6px;padding:8px 10px;margin-top:14px}
   .hidden{display:none!important}
 </style>
 </head>
@@ -158,6 +179,16 @@
     </section>
   </div>
 </main>
+
+<dialog id="evDlg">
+  <div class="hd"><span class="bar-color" id="evColor"></span><h2 id="evTitle">일정</h2>
+    <button class="x" id="evX" title="닫기 (Esc)">×</button></div>
+  <div class="bd" id="evBody"></div>
+  <div class="ft">
+    <a id="evOpen" target="_blank" rel="noopener noreferrer" class="hidden"><button>구글 캘린더에서 보기 ↗</button></a>
+    <button id="evClose" class="pri" autofocus>닫기</button>
+  </div>
+</dialog>
 
 <dialog id="dlg">
   <div class="hd">설정</div>
@@ -252,11 +283,14 @@ async function loadSettings(){
 
 function render(){ tab==='day' ? renderDay() : renderMonth(); }
 
+let evStore = [];
+const keep = e => { evStore.push(e); return evStore.length - 1; };
+
 function evHtml(e){
   const end = e.end ? ` <span class="meta">~${e.end.slice(5).replace('-','.')}까지</span>` : '';
   const loc = e.location ? `<span class="meta">📍 ${esc(e.location)}</span>` : '';
   const rec = e.recurring ? ' <span class="meta" style="display:inline">(반복)</span>' : '';
-  return `<li><span class="tm">${e.time||'종일'}</span><span class="ttl" style="color:${e.color}">${esc(e.title)}${rec}${end}<span class="meta">${esc(e.cal)}</span>${loc}</span></li>`;
+  return `<li data-ev="${keep(e)}" title="클릭하면 세부 정보"><span class="tm">${e.time||'종일'}</span><span class="ttl" style="color:${e.color}"><span class="ttl-main">${esc(e.title)}</span>${rec}${end}<span class="meta">${esc(e.cal)}</span>${loc}</span></li>`;
 }
 
 async function renderDay(){
@@ -264,6 +298,7 @@ async function renderDay(){
   const mm = curDate.getMonth()+1, dd = curDate.getDate();
   $('#dayTitle').textContent = `${mm}월 ${dd}일`;
   const data = await api('/api/day?date='+isoLocal(curDate));
+  evStore = [];
   const thisYear = new Date().getFullYear();
   const years = data.years;   // 서버가 설정한 순서(오름/내림차순)로 보내 준다
   let withEv = 0, total = 0;
@@ -279,6 +314,7 @@ async function renderDay(){
 async function renderMonth(){
   $('#pickMonth').value = curMonth;
   const data = await api('/api/month?month='+curMonth);
+  evStore = [];
   const min = +$('#minYears').value || 1;
   const rows = data.rows.filter(r => r.count >= min || r.is_today);   // 오늘 행은 조건과 상관없이 표시
   $('#monthSummary').textContent = `${rows.length}개 날짜 표시` + (data.today ? ` · 오늘(${data.today.replace('-','.')}) 행 강조` : '');
@@ -286,7 +322,7 @@ async function renderMonth(){
   const head = `<colgroup><col style="width:78px">${data.years.map(()=>'<col>').join('')}</colgroup><tr><th>날짜</th>${data.years.map(y=>`<th>${y}</th>`).join('')}</tr>`;
   const body = rows.map(r => `<tr class="${r.is_today?'today':''}" ${r.is_today?'id="todayRow"':''}><td class="d">${r.mmdd.replace('-','.')}<small>${r.count}개 연도</small>${r.is_today?'<span class="todaybadge">오늘</span>':''}</td>${
     r.cells.map(c => `<td class="${r.is_today && c.year===data.this_year?'cur':''}">${c.events.length ? `<span class="wd">(${c.weekday})</span>`+c.events.map(e =>
-      `<span class="ev" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}</span>`).join('') : (r.is_today ? `<span class="noev">(${c.weekday}) 일정 없음</span>` : '')}</td>`).join('')}</tr>`).join('');
+      `<span class="ev" data-ev="${keep(e)}" title="클릭하면 세부 정보" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}</span>`).join('') : (r.is_today ? `<span class="noev">(${c.weekday}) 일정 없음</span>` : '')}</td>`).join('')}</tr>`).join('');
   $('#monthTable').innerHTML = `<table>${head}${body}</table>`;
   if (scrollToToday){
     scrollToToday = false;
@@ -311,7 +347,7 @@ $('#nextDay').onclick = () => shiftDay(1);
 $('#today').onclick = () => { curDate = new Date(); renderDay(); };
 $('#pickDate').onchange = e => { if (e.target.value){ const [y,m,d]=e.target.value.split('-'); curDate = new Date(+y,+m-1,+d); renderDay(); } };
 document.addEventListener('keydown', e => {
-  if (tab!=='day' || $('#dlg').open || e.target.tagName==='INPUT') return;
+  if (tab!=='day' || $('#dlg').open || $('#evDlg').open || e.target.tagName==='INPUT') return;
   if (e.key==='ArrowLeft') shiftDay(-1);
   if (e.key==='ArrowRight') shiftDay(1);
 });
@@ -340,6 +376,92 @@ $('#btnQuit').onclick = async () => {
 };
 $('#btnLogin').onclick = async () => { await api('/api/login', {}); setTimeout(boot, 800); };
 $('#btnRetry').onclick = async () => { await api('/api/load', {force:true}); boot(); };
+
+// ---- 일정 세부 정보 창 (읽기 전용)
+const WD = '일월화수목금토';
+const RS = {accepted:'수락', declined:'거절', tentative:'미정', needsAction:'응답 안 함'};
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<>"')]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '';
+function fmtDay(d){ return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`; }
+function fmtWhen(st, en){
+  if (st.date){
+    const s = new Date(st.date+'T00:00:00');
+    let e = en && en.date ? new Date(en.date+'T00:00:00') : null;
+    if (e && st.dateTime === undefined && en.date !== st.date) e.setDate(e.getDate()-1);  // 구글 종일 일정의 끝은 다음날로 저장됨
+    return (e && e > s) ? `${fmtDay(s)} ~ ${fmtDay(e)} · 종일` : `${fmtDay(s)} · 종일`;
+  }
+  const s = new Date(st.dateTime), e = en && en.dateTime ? new Date(en.dateTime) : null;
+  const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (!e) return `${fmtDay(s)} ${hm(s)}`;
+  const same = s.toDateString() === e.toDateString();
+  const mins = Math.round((e - s)/60000), dur = mins >= 60 ? `${Math.floor(mins/60)}시간${mins%60?' '+mins%60+'분':''}` : `${mins}분`;
+  return same ? `${fmtDay(s)} ${hm(s)} ~ ${hm(e)} (${dur})` : `${fmtDay(s)} ${hm(s)} ~ ${fmtDay(e)} ${hm(e)}`;
+}
+function fmtRecur(rules){
+  const r = (rules||[]).find(x => x.startsWith('RRULE:'));
+  if (!r) return '';
+  const f = (r.match(/FREQ=(\w+)/)||[])[1];
+  const n = +((r.match(/INTERVAL=(\d+)/)||[])[1] || 1);
+  const name = {DAILY:'일', WEEKLY:'주', MONTHLY:'개월', YEARLY:'년'}[f];
+  let t = name ? (n>1 ? `${n}${name}마다` : {DAILY:'매일', WEEKLY:'매주', MONTHLY:'매월', YEARLY:'매년'}[f]) : '반복';
+  const until = (r.match(/UNTIL=(\d{4})(\d{2})(\d{2})/)||[]);
+  if (until[1]) t += ` (${until[1]}.${until[2]}.${until[3]}까지)`;
+  const cnt = (r.match(/COUNT=(\d+)/)||[])[1];
+  if (cnt) t += ` (${cnt}회)`;
+  return t;
+}
+function person(p){ if (!p || !(p.displayName||p.email)) return ''; return esc(p.displayName ? `${p.displayName} <${p.email||''}>` : p.email).replace(' &lt;&gt;',''); }
+
+async function openEvent(e){
+  const dlg = $('#evDlg');
+  $('#evTitle').textContent = e.title;
+  $('#evColor').style.background = e.color;
+  $('#evBody').innerHTML = '<p class="small">구글 캘린더에서 세부 정보를 불러오는 중…</p>';
+  $('#evOpen').classList.add('hidden');
+  if (!dlg.open) dlg.showModal();
+  let d;
+  try {
+    d = await api(`/api/event?cal=${encodeURIComponent(e.cid)}&id=${encodeURIComponent(e.id||'')}&date=${e.date}&title=${encodeURIComponent(e.title)}&time=${encodeURIComponent(e.time||'')}`);
+  } catch(err){
+    $('#evBody').innerHTML = `<p class="err">세부 정보를 불러오지 못했습니다: ${esc(err.message)}</p>`;
+    return;
+  }
+  $('#evTitle').textContent = d.title;
+  const rows = [];
+  const add = (k, v) => { if (v) rows.push(`<dt>${k}</dt><dd>${v}</dd>`); };
+  add('일시', esc(fmtWhen(d.start, d.end)));
+  if (d.recurring) add('반복', esc(fmtRecur(d.recurrence) || '반복 일정'));
+  add('캘린더', `<span class="dot" style="background:${d.color};margin-right:6px"></span>${esc(d.calendar)}`);
+  if (d.location){
+    const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.location);
+    add('장소', `${linkify(d.location)} <a href="${map}" target="_blank" rel="noopener noreferrer">지도 ↗</a>`);
+  }
+  if (safeUrl(d.video)) add('화상 회의', `<a href="${esc(d.video)}" target="_blank" rel="noopener noreferrer">${esc(d.video)}</a>`);
+  add('설명', d.description ? linkify(d.description) : '');
+  add('주최자', person(d.organizer));
+  if (d.attendees && d.attendees.length){
+    const list = d.attendees.map(a => `<li>${person(a)}${a.organizer?' <span class="rs">주최</span>':''}${a.optional?' <span class="rs">선택</span>':''}<span class="rs ${a.responseStatus||''}">${RS[a.responseStatus]||'응답 안 함'}</span></li>`).join('');
+    add(`참석자 (${d.attendees.length})`, `<ul class="att">${list}</ul>`);
+  }
+  if (d.attachments && d.attachments.length){
+    add('첨부 파일', `<ul class="att">${d.attachments.filter(a=>safeUrl(a.fileUrl)).map(a => `<li><a href="${esc(a.fileUrl)}" target="_blank" rel="noopener noreferrer">${esc(a.title||a.fileUrl)}</a></li>`).join('')}</ul>`);
+  }
+  if (d.creator && d.organizer && d.creator.email && d.creator.email !== d.organizer.email) add('만든 사람', person(d.creator));
+  if (d.status === 'tentative') add('상태', '미정');
+  if (d.created) add('등록/수정', esc(`${d.created.slice(0,10)} 등록` + (d.updated ? ` · ${d.updated.slice(0,10)} 수정` : '')));
+  let html = `<dl class="dt">${rows.join('')}</dl>`;
+  if (d.source === 'cache') html += `<div class="note">저장된 사본의 기본 정보만 표시합니다. 설명·참석자 등은 [새로고침] 후 다시 열면 구글 캘린더에서 읽어 옵니다.</div>`;
+  html += `<div class="note">읽기 전용 화면입니다. 일정 수정은 구글 캘린더에서 하세요.</div>`;
+  $('#evBody').innerHTML = html;
+  if (safeUrl(d.html_link)){ $('#evOpen').href = d.html_link; $('#evOpen').classList.remove('hidden'); }
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-ev]');
+  if (t && !ev.target.closest('a')) openEvent(evStore[+t.dataset.ev]);
+});
+$('#evClose').onclick = () => $('#evDlg').close();
+$('#evX').onclick = () => $('#evDlg').close();
+$('#evDlg').addEventListener('click', ev => { if (ev.target.id === 'evDlg') $('#evDlg').close(); });  // 바깥 클릭 시 닫기
 
 // ---- 설정 창
 $('#btnSettings').onclick = async () => {
