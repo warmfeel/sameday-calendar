@@ -180,8 +180,7 @@ def _normalize(e):
 
 
 # ---------------------------------------------------------------- 일정 세부 정보
-DETAIL_FIELDS = ("id,status,summary,description,location,start,end,created,updated,htmlLink,"
-                 "creator(email,displayName),organizer(email,displayName),"
+DETAIL_FIELDS = ("id,status,summary,description,location,start,end,htmlLink,"
                  "attendees(email,displayName,responseStatus,organizer,self,optional),"
                  "hangoutLink,conferenceData(entryPoints(entryPointType,uri,label)),"
                  "attachments(title,fileUrl),recurringEventId,recurrence,eventType,visibility,"
@@ -226,7 +225,6 @@ def get_event_detail(cal_id, event_id):
         "start": e.get("start", {}), "end": e.get("end", {}),
         "location": e.get("location", ""),
         "description": _html_to_text(e.get("description", "")),
-        "organizer": e.get("organizer", {}), "creator": e.get("creator", {}),
         "attendees": e.get("attendees", []),
         "video": video,
         "attachments": e.get("attachments", []),
@@ -236,7 +234,6 @@ def get_event_detail(cal_id, event_id):
         "status": e.get("status", ""),
         "visibility": e.get("visibility", "default"),
         "busy": e.get("transparency", "opaque") != "transparent",
-        "created": e.get("created", ""), "updated": e.get("updated", ""),
     }
 
 

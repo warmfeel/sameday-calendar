@@ -193,7 +193,7 @@ def event_detail(cal_id, event_id, day, title="", tm=""):
             end = {"date": (last + timedelta(days=1)).isoformat()} if not e["time"] else {}
             return {**base, "title": e["title"], "start": start, "end": end,
                     "location": e["location"], "description": "", "attendees": [],
-                    "organizer": {}, "creator": {}, "video": "", "attachments": [],
+                    "video": "", "attachments": [],
                     "recurrence": [], "recurring": e["recurring"], "html_link": "",
                     "status": "confirmed", "busy": True, "source": "cache"}
     raise LookupError("일정을 찾을 수 없습니다. [새로고침] 후 다시 시도하세요.")

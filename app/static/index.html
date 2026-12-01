@@ -460,7 +460,6 @@ async function openEvent(e){
   }
   if (safeUrl(d.video)) add('화상 회의', `<a href="${esc(d.video)}" target="_blank" rel="noopener noreferrer">${esc(d.video)}</a>`);
   add('설명', d.description ? linkify(d.description) : '');
-  add('주최자', person(d.organizer));
   if (d.attendees && d.attendees.length){
     const list = d.attendees.map(a => `<li>${person(a)}${a.organizer?' <span class="rs">주최</span>':''}${a.optional?' <span class="rs">선택</span>':''}<span class="rs ${a.responseStatus||''}">${RS[a.responseStatus]||'응답 안 함'}</span></li>`).join('');
     add(`참석자 (${d.attendees.length})`, `<ul class="att">${list}</ul>`);
@@ -468,9 +467,7 @@ async function openEvent(e){
   if (d.attachments && d.attachments.length){
     add('첨부 파일', `<ul class="att">${d.attachments.filter(a=>safeUrl(a.fileUrl)).map(a => `<li><a href="${esc(a.fileUrl)}" target="_blank" rel="noopener noreferrer">${esc(a.title||a.fileUrl)}</a></li>`).join('')}</ul>`);
   }
-  if (d.creator && d.organizer && d.creator.email && d.creator.email !== d.organizer.email) add('만든 사람', person(d.creator));
   if (d.status === 'tentative') add('상태', '미정');
-  if (d.created) add('등록/수정', esc(`${d.created.slice(0,10)} 등록` + (d.updated ? ` · ${d.updated.slice(0,10)} 수정` : '')));
   let html = `<dl class="dt">${rows.join('')}</dl>`;
   if (d.source === 'cache') html += `<div class="note">저장된 사본의 기본 정보만 표시합니다. 설명·참석자 등은 [새로고침] 후 다시 열면 구글 캘린더에서 읽어 옵니다.</div>`;
   html += `<div class="note">읽기 전용 화면입니다. 일정 수정은 구글 캘린더에서 하세요.</div>`;
