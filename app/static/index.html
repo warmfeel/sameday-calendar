@@ -75,8 +75,11 @@
   .calhead span:nth-child(2){width:84px}
   .calhead span:nth-child(3){width:34px;text-align:center}
   .evdesc{display:block;color:#6b7280;font-size:12px;white-space:pre-wrap;line-height:1.5;margin-top:2px;
-          display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
-  td .evdesc{font-size:11px;-webkit-line-clamp:5}
+          display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+  td .evdesc{font-size:11px;-webkit-line-clamp:7}
+  /* 설명이 있는 일정 표시 */
+  .memo{display:inline-block;vertical-align:-2px;margin-left:4px;width:14px;height:14px;color:#8a6d1f;flex:none}
+  td .memo{width:12px;height:12px}
   .calrow input[type=color]{width:34px;height:26px;border:1px solid var(--line);border-radius:4px;padding:0;background:none}
   .tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:10px;padding:1px 7px}
   .presets button{font:inherit;font-size:12px;margin:0 4px 4px 0;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
@@ -316,12 +319,19 @@ function render(){ tab==='day' ? renderDay() : renderMonth(); }
 let evStore = [];
 const keep = e => { evStore.push(e); return evStore.length - 1; };
 
+// 설명이 있는 일정 옆에 붙는 메모 아이콘 (클릭하면 세부 정보 창에서 전체 설명)
+const MEMO = '<svg class="memo" viewBox="0 0 16 16" aria-label="설명 있음" role="img"><title>설명 있음 (클릭하면 전체 보기)</title>'
+  + '<path d="M3 1.5h7.5L13.5 4.5V14a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" fill="#fff4cc" stroke="currentColor" stroke-width="1.2"/>'
+  + '<path d="M10.5 1.5V4.5h3" fill="none" stroke="currentColor" stroke-width="1.2"/>'
+  + '<path d="M5 7.5h6M5 10h6M5 12.5h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+const memo = e => e.has_desc ? MEMO : '';
+
 function evHtml(e){
   const end = e.end ? ` <span class="meta">~${e.end.slice(5).replace('-','.')}까지</span>` : '';
   const loc = e.location ? `<span class="meta">📍 ${esc(e.location)}</span>` : '';
   const rec = e.recurring ? ' <span class="meta" style="display:inline">(반복)</span>' : '';
   const desc = e.desc ? `<span class="evdesc">${esc(e.desc)}</span>` : '';
-  return `<li data-ev="${keep(e)}" title="클릭하면 세부 정보"><span class="tm">${e.time||'종일'}</span><span class="ttl" style="color:${e.color}"><span class="ttl-main">${esc(e.title)}</span>${rec}${end}${desc}<span class="meta">${esc(e.cal)}</span>${loc}</span></li>`;
+  return `<li data-ev="${keep(e)}" title="클릭하면 세부 정보"><span class="tm">${e.time||'종일'}</span><span class="ttl" style="color:${e.color}"><span class="ttl-main">${esc(e.title)}</span>${memo(e)}${rec}${end}${desc}<span class="meta">${esc(e.cal)}</span>${loc}</span></li>`;
 }
 
 async function renderDay(){
@@ -353,7 +363,7 @@ async function renderMonth(){
   const head = `<colgroup><col style="width:78px">${data.years.map(()=>'<col>').join('')}</colgroup><tr><th>날짜</th>${data.years.map(y=>`<th>${y}</th>`).join('')}</tr>`;
   const body = rows.map(r => `<tr class="${r.is_today?'today':''}" ${r.is_today?'id="todayRow"':''}><td class="d">${r.mmdd.replace('-','.')}<small>${r.count}개 연도</small>${r.is_today?'<span class="todaybadge">오늘</span>':''}</td>${
     r.cells.map(c => `<td class="${r.is_today && c.year===data.this_year?'cur':''}">${c.events.length ? `<span class="wd">(${c.weekday})</span>`+c.events.map(e =>
-      `<span class="ev" data-ev="${keep(e)}" title="클릭하면 세부 정보" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}${e.desc?`<span class="evdesc">${esc(e.desc)}</span>`:''}</span>`).join('') : (r.is_today ? `<span class="noev">(${c.weekday}) 일정 없음</span>` : '')}</td>`).join('')}</tr>`).join('');
+      `<span class="ev" data-ev="${keep(e)}" title="클릭하면 세부 정보" style="color:${e.color}">${e.time?e.time+' ':''}${esc(e.title)}${memo(e)}${e.end?' (~'+e.end.slice(5).replace('-','.')+')':''}${e.desc?`<span class="evdesc">${esc(e.desc)}</span>`:''}</span>`).join('') : (r.is_today ? `<span class="noev">(${c.weekday}) 일정 없음</span>` : '')}</td>`).join('')}</tr>`).join('');
   $('#monthTable').innerHTML = `<table>${head}${body}</table>`;
   if (scrollToToday){
     scrollToToday = false;

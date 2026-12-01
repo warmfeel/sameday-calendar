@@ -174,7 +174,8 @@ def _ev_json(cal, e):
     return {"time": e["time"], "title": e["title"], "end": e["end"], "location": e["location"],
             "recurring": e["recurring"], "cal": cal["name"], "color": cal["color"],
             "cid": cal["id"], "id": e.get("id", ""), "date": e["date"],
-            "desc": e.get("desc", "") if cal.get("show_desc") else ""}
+            "desc": e.get("desc", "") if cal.get("show_desc") else "",
+            "has_desc": bool(e.get("desc"))}   # 설명이 있으면 메모 아이콘 표시
 
 
 def event_detail(cal_id, event_id, day, title="", tm=""):
